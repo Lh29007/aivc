@@ -24,12 +24,22 @@ class ProviderSettings:
 
 
 @dataclass(frozen=True)
+class VoiceSettings:
+    enabled: bool
+    stt_model: str
+    model_dir: Path
+    tts_speed: float
+    barge_in_threshold: float
+
+
+@dataclass(frozen=True)
 class Settings:
     provider: ProviderSettings
     system_prompt: str
     timeout_seconds: float
     db_path: Path
     history_turns: int
+    voice: VoiceSettings
 
     @classmethod
     def load(cls, env_file: Path | None = None) -> "Settings":
@@ -65,10 +75,25 @@ class Settings:
         if timeout <= 0 or history_turns < 1:
             raise ConfigError("Timeout strictement positif et au moins un tour d'historique requis.")
 
+        try:
+            tts_speed = float(env.get("JARVIS_TTS_SPEED", "1.0"))
+            barge_in_threshold = float(env.get("JARVIS_BARGE_IN_THRESHOLD", "0.08"))
+        except ValueError as exc:
+            raise ConfigError("JARVIS_TTS_SPEED et JARVIS_BARGE_IN_THRESHOLD doivent être numériques.") from exc
+        if not 0.5 <= tts_speed <= 2.0:
+            raise ConfigError("JARVIS_TTS_SPEED doit être compris entre 0.5 et 2.0.")
+
         return cls(
             provider=ProviderSettings(name=name, base_url=base_url.rstrip("/"), api_key=api_key, model=model),
             system_prompt=env.get("JARVIS_SYSTEM_PROMPT", "Tu es JARVIS, un assistant poli et concis."),
             timeout_seconds=timeout,
             db_path=Path(env.get("JARVIS_DB_PATH", "data/jarvis.db")),
             history_turns=history_turns,
+            voice=VoiceSettings(
+                enabled=env.get("JARVIS_VOICE_ENABLED", "0").strip() in ("1", "true", "oui"),
+                stt_model=env.get("JARVIS_STT_MODEL", "base").strip(),
+                model_dir=Path(env.get("JARVIS_MODEL_DIR", "data/models")),
+                tts_speed=tts_speed,
+                barge_in_threshold=barge_in_threshold,
+            ),
         )

@@ -1,7 +1,12 @@
-# Dépendances runtime (installation native Windows, sans compilation)
+# Dépendances runtime (installation native Windows : toutes en wheels, sans compilation)
 PySide6>=6.7
 httpx>=0.27
 python-dotenv>=1.0
+
+# Voix locale (chargée seulement si JARVIS_VOICE_ENABLED=1)
+faster-whisper>=1.1
+piper-tts>=1.3
+sounddevice>=0.5
 
 # Tests
 pytest>=8.0
