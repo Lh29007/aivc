@@ -13,8 +13,8 @@ de langage peut être distant (OpenRouter), ou local (llama.cpp).
 | 3 | Reconnaissance vocale locale (faster-whisper), activation « Hey Jarvis » | Fait, smoke voix en CI |
 | 4 | Synthèse vocale locale (Piper, voix française siwis) | Fait, smoke voix en CI |
 | 5 | Barge-in : Jarvis s'arrête quand vous parlez | Logique testée sans micro ; **non vérifié sur matériel** |
-| 6 | Compétences Windows (applications, fichiers, volume, système) | **Non fait** |
-| 7 | Packaging PyInstaller `.exe` | **Non fait** |
+| 6 | Compétences Windows : heure, ouvrir/fermer une application (liste blanche), ouvrir un site, chercher un fichier, volume, infos système | Fait, testé ; le volume et les applications ne sont testés que sur Windows |
+| 7 | Packaging PyInstaller (dossier `dist\JARVIS\`, `.env` externe, job CI) | Fait ; binaire figé vérifié sous Linux, build Windows à confirmer en CI |
 
 Ce qui n'a pas pu être vérifié dans l'environnement de développement :
 - le téléchargement des modèles Piper et Whisper (le réseau de développement bloque Hugging Face) ;
@@ -42,6 +42,12 @@ jarvis/
   speech/tts.py             Synthèse locale Piper
   voice/session.py          Boucle vocale : écoute, réponse lue, interruption
   ui/main_window.py         Interface PySide6
+  skills/base.py            Contrat des compétences et registre
+  skills/builtin.py         Compétences Windows (listes blanches, sans shell)
+  skills/router.py          Routage local des demandes vers une compétence (sans modèle)
+  paths.py                  Dossier de l'application (dev ou exécutable figé)
+  packaging/jarvis.spec     Spec PyInstaller
+  scripts/build_windows.ps1 Construction de l'exécutable
 tests/                      Tests unitaires et d'interface (sans matériel)
 tests/smoke/                Smoke voix (modèles réels, activé en CI)
 .github/workflows/ci.yml    Tests Windows + Linux, smoke CLI, smoke voix
@@ -93,13 +99,40 @@ Télécharger `llama-server` (binaires Windows du projet llama.cpp, sans compila
 
 Dans `.env` : `JARVIS_PROVIDER=llamacpp`.
 
+### Compétences
+
+Certaines demandes sont traitées localement, sans appel au modèle :
+
+- « quelle heure est-il », « on est quel jour »
+- « ouvre le bloc-notes », « lance la calculatrice » (liste blanche : bloc-notes, calculatrice, paint, explorateur)
+- « ferme le bloc-notes » : demande une confirmation avant d'agir
+- « ouvre https://… » (seuls http et https)
+- « cherche le fichier rapport » (dans le dossier personnel, 20 résultats au maximum)
+- « augmente / baisse le volume », « coupe le son » (Windows)
+- « infos système »
+
+Toute autre demande part vers le modèle. Le modèle ne déclenche jamais une action : les compétences sont des fonctions fixes, et chaque action est journalisée dans la table `actions` de SQLite.
+
+### Exécutable Windows
+
+```powershell
+.\scripts\build_windows.ps1
+# Éditer dist\JARVIS\.env, puis :
+.\dist\JARVIS\JARVIS.exe --check
+.\dist\JARVIS\JARVIS.exe
+```
+
+Le build crée un dossier `dist\JARVIS\` (exécutable et dépendances). Le `.env` et les données (`data\`) sont à côté de `JARVIS.exe`.
+
+**Mise à jour** : remplacer le dossier `dist\JARVIS\` par la nouvelle version, en conservant `.env` et `data\`.
+
 ## Tests
 
 ```powershell
-python -m pytest -q --ignore=tests/smoke      # unitaires et interface
+python -m pytest -q --ignore=tests/smoke      # unitaires, compétences et interface
 $env:JARVIS_RUN_VOICE_SMOKE="1"; python -m pytest -q tests/smoke   # voix (télécharge les modèles)
 ```
 
 ## Prochaines étapes
 
-Compétences Windows (étape 6), puis packaging `.exe` (étape 7), puis validation du barge-in sur la machine cible.
+Validation sur la machine cible (micro, haut-parleurs, barge-in, compétences Windows). Puis mécanisme de mise à jour de l'exécutable.

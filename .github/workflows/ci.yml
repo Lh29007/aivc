@@ -67,3 +67,32 @@ jobs:
         env:
           JARVIS_RUN_VOICE_SMOKE: "1"
         run: JARVIS_MODEL_DIR="$HOME/.cache/jarvis-models" python -m pytest -q tests/smoke -s
+
+  build-exe:
+    name: Build JARVIS.exe (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Construire l'exécutable
+        shell: pwsh
+        run: .\scripts\build_windows.ps1
+
+      - name: Vérifier l'exécutable figé
+        shell: pwsh
+        env:
+          JARVIS_PROVIDER: llamacpp
+        run: .\dist\JARVIS\JARVIS.exe --check
+
+      - name: Publier l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-windows
+          path: dist/JARVIS
+          retention-days: 14

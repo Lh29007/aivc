@@ -1,7 +1,8 @@
-"""Mémoire persistante des conversations dans SQLite."""
+"""Mémoire persistante : conversations et journal des actions dans SQLite."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,7 +18,19 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages (conversation_id, id);
+CREATE TABLE IF NOT EXISTS actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    skill TEXT NOT NULL,
+    arguments TEXT NOT NULL,
+    ok INTEGER NOT NULL,
+    result TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 class MemoryStore:
@@ -34,7 +47,7 @@ class MemoryStore:
             raise ValueError("Seuls les rôles user et assistant sont persistés.")
         self._conn.execute(
             "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, ?, ?, ?)",
-            (conversation_id, role, content, datetime.now(timezone.utc).isoformat()),
+            (conversation_id, role, content, _now()),
         )
         self._conn.commit()
 
@@ -44,6 +57,19 @@ class MemoryStore:
             (conversation_id, limit),
         ).fetchall()
         return [ChatMessage(role=r, content=c) for r, c in reversed(rows)]
+
+    def log_action(self, skill: str, arguments: dict, ok: bool, result: str) -> None:
+        self._conn.execute(
+            "INSERT INTO actions (skill, arguments, ok, result, created_at) VALUES (?, ?, ?, ?, ?)",
+            (skill, json.dumps(arguments, ensure_ascii=False), int(ok), result, _now()),
+        )
+        self._conn.commit()
+
+    def actions(self, limit: int = 50) -> list[tuple[str, str, bool, str]]:
+        rows = self._conn.execute(
+            "SELECT skill, arguments, ok, result FROM actions ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [(s, a, bool(ok), r) for s, a, ok, r in rows]
 
     def close(self) -> None:
         self._conn.close()

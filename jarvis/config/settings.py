@@ -8,6 +8,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from jarvis.paths import app_dir
+
 PROVIDERS = ("openrouter", "llamacpp")
 
 
@@ -44,7 +46,11 @@ class Settings:
     @classmethod
     def load(cls, env_file: Path | None = None) -> "Settings":
         """Charge la configuration. Les variables déjà présentes priment sur le fichier .env."""
-        load_dotenv(env_file or Path(".env"), override=False)
+        base = app_dir()
+        load_dotenv(env_file or base / ".env", override=False)
+        # Chemins par défaut relatifs au dossier de l'application (utile une fois l'exe figé).
+        os.environ.setdefault("JARVIS_DB_PATH", str(base / "data" / "jarvis.db"))
+        os.environ.setdefault("JARVIS_MODEL_DIR", str(base / "data" / "models"))
         return cls.from_mapping(os.environ)
 
     @classmethod

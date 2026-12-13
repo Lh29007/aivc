@@ -8,6 +8,7 @@ from jarvis.ai.factory import build_provider
 from jarvis.config.settings import Settings
 from jarvis.core.assistant import Assistant
 from jarvis.memory.store import MemoryStore
+from jarvis.skills.builtin import build_default_registry
 
 
 def build_assistant(settings: Settings) -> Assistant:
@@ -18,6 +19,7 @@ def build_assistant(settings: Settings) -> Assistant:
         memory=memory,
         system_prompt=settings.system_prompt,
         history_turns=settings.history_turns,
+        skills=build_default_registry(),
     )
 
 
